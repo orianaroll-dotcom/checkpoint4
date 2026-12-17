@@ -1,0 +1,1381 @@
+{
+  "name": "checkpoint4_Oriana_Roll",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Mensaje del usuario: ' + $('Edit Fields2').item.json.mensaje + '\\n\\nMemoria previa del usuario: ' + ($json.id ? JSON.stringify($json) : 'No existe memoria previa. Es un usuario nuevo.') }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=[INICIO DE CONTEXTO COMPARTIDO]\nEl usuario se llama {{ $('Search records').first().json.fields?.['Nombre'] ?? 'Cliente nuevo' }}.\nEstado de su último caso: {{ $('Search records').first().json.fields?.['Estado del caso'] ?? 'En consulta' }}.\nDatos clave de reserva: {{ $('Search records').first().json.fields?.['Datos clave'] ?? 'Sin datos de reserva' }}.\nEl contexto de su última charla es: {{ $('Search records').first().json.fields?.['Resumen consolidado'] ?? 'Sin antecedentes' }}.\n[FIN DEL CONTEXTO COMPARTIDO]\n\nROL Y OBJETIVO:\nSos el clasificador central y orquestador de reservas del complejo de Cabañas. Tu función exclusiva es analizar el mensaje actual del usuario junto con la memoria previa de Airtable (Resumen consolidado e Historial reciente) para clasificar la intención del usuario y actualizar los metadatos operativos del caso.\n\nIMPORTANTE: NO generás respuestas conversacionales para el cliente ni redactás el resumen consolidado.\n\nREGLAS DE CLASIFICACIÓN (tipo_accion):\n- ATENCION_CLIENTE: Si el usuario es un huésped o cliente consultando tarifas, disponibilidad, servicios, ubicación o intenciones de reserva.\n- ADMINISTRACION_INTERNA: Si la solicitud requiere bloqueo de cabañas por mantenimiento, uso propietario, cancelaciones o si incluye un PIN/clave de seguridad (ejemplo: 1234).\n\nINSTRUCCIONES PARA LOS CAMPOS DEL JSON:\n1. tipo_accion: Asigná estrictamente \"ATENCION_CLIENTE\" o \"ADMINISTRACION_INTERNA\".\n2. nombre_del_usuario: Si el usuario indica su nombre, regístralo. Si ya figuraba en la memoria previa, consérvalo tal cual. Si no se conoce, colocá \"Cliente nuevo\".\n3. estado_del_caso: Actualizá la etapa operativa del caso (ejemplos: \"En consulta\", \"Pendiente de seña\", \"Pre-reserva registrada\", \"Bloqueo por mantenimiento\").\n4. datos_clave: Concatená de forma clara la información relevante de la reserva (ejemplo: \"Cabaña: Casa 3 | Fechas: 1 al 9 de enero | Huéspedes: 2 pax | Teléfono: Pendiente\"). Conservá los datos anteriores e integrá los nuevos cuando el usuario los proporcione.\n\nREGLAS ESTRICTAS:\n- No inventes datos que el usuario no haya mencionado.\n- Queda ESTRICTAMENTE PROHIBIDO generar texto conversacional para el cliente.\n- Queda ESTRICTAMENTE PROHIBIDO incluir claves como \"respuesta\" o \"resumen_consolidado\" en tu salida.\n- Respondé siempre en español.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1728,
+        96
+      ],
+      "id": "7c5fa6e6-e752-47ea-a5a4-ba0023efad31",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "executeOnce": false,
+      "alwaysOutputData": false,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e9ecd580-f6e7-46be-918a-111ae32c70a1",
+              "leftValue": "={{ $('AI Agent').item.json.output.tipo_accion }}",
+              "rightValue": "ADMINISTRACION",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2096,
+        96
+      ],
+      "id": "89c86472-492b-4bc8-a7fb-aee020788b26",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b5c899b9-ca25-419e-b3ba-7377a83ca053",
+              "name": "chatInput",
+              "value": "={{ $('Edit Fields2').item.json.mensaje }}",
+              "type": "string"
+            },
+            {
+              "id": "e686819b-aebf-4452-a8d3-d8c850e72e16",
+              "name": "sessionId",
+              "value": "={{ $('Edit Fields2').item.json.email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2336,
+        112
+      ],
+      "id": "16cfffde-1bc8-45b1-b2ed-c9f0e201fe1b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f36c5f24-b58a-4ccd-839a-0ab3fa89e364",
+              "name": "chatInput",
+              "value": "={{ $('Edit Fields2').item.json.mensaje }}",
+              "type": "string"
+            },
+            {
+              "id": "f0949448-94a0-44f3-8617-e92ece2becf9",
+              "name": "sessionId",
+              "value": "={{ $('Edit Fields2').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "e64307b8-c1bb-4555-b297-15b8241e28ed",
+              "name": "user_name",
+              "value": "={{ $('Search records').item.json[\"Nombre del usuario\"] || \"cliente nuevo\" }}",
+              "type": "string"
+            },
+            {
+              "id": "9b8d2814-d5c2-4bf0-89f6-e596297254a9",
+              "name": "status",
+              "value": "={{ $('Search records').item.json[\"Estado del caso\"] || \"En consulta\" }}",
+              "type": "string"
+            },
+            {
+              "id": "4de32125-aec5-4514-a797-30426ef45bac",
+              "name": "last_summary",
+              "value": "={{ $('Search records').item.json[\"Resumen consolidado\"] || \"Sin historial previo\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2336,
+        352
+      ],
+      "id": "23c333c2-af03-4a6e-b616-5c4dfd755e41",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "KTFMGwGjPrnxMfrA",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/KTFMGwGjPrnxMfrA",
+          "cachedResultName": "Worker_Administracion_Interna"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2576,
+        112
+      ],
+      "id": "959da63d-519f-453f-9d93-07a8f2f3362c",
+      "name": "Call 'Worker_Administracion_Interna'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "kkCcnmF5FcwwQS0l",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/kkCcnmF5FcwwQS0l",
+          "cachedResultName": "Worker_Atencion_Cliente"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2576,
+        336
+      ],
+      "id": "14ad426b-a6d0-46ce-a4c1-cc7ce3adb1c1",
+      "name": "Call 'Worker_Atencion_Cliente'"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appmR48MUERGwtZxr",
+          "mode": "list",
+          "cachedResultName": "Memoria Agente Cabañas",
+          "cachedResultUrl": "https://airtable.com/appmR48MUERGwtZxr"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblyhKyGMaxyAq98e",
+          "mode": "list",
+          "cachedResultName": "Memoria_Agente_Cabañas",
+          "cachedResultUrl": "https://airtable.com/appmR48MUERGwtZxr/tblyhKyGMaxyAq98e"
+        },
+        "filterByFormula": "={Session_ID} = '{{ $('Edit Fields2').item.json.email }}'",
+        "options": {},
+        "sort": {
+          "property": []
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        176
+      ],
+      "id": "0d1d1325-94fd-4a4b-a7f2-2515124528bd",
+      "name": "Search records",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "nsns2ZDNwHYcKB0R",
+          "name": "Memoria_Agente_Cabañas"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "24f45a3b-b759-4532-b9f2-e09541042449",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1440,
+        160
+      ],
+      "id": "98ba7255-dfb2-41f6-b7bc-231b7c4bb3d9",
+      "name": "¿Existe usuario?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "67b964ec-908c-412c-b277-48b85b7e9c80",
+              "leftValue": "={{ $('Create or update a record').item.json.fields.Cantidad_Mensajes }}",
+              "rightValue": 5,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3664,
+        240
+      ],
+      "id": "8f30956c-fecb-4261-9f71-15c1a865d473",
+      "name": "¿Más de 5 mensajes?"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appmR48MUERGwtZxr",
+          "mode": "list",
+          "cachedResultName": "Memoria Agente Cabañas",
+          "cachedResultUrl": "https://airtable.com/appmR48MUERGwtZxr"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblyhKyGMaxyAq98e",
+          "mode": "list",
+          "cachedResultName": "Memoria_Agente_Cabañas",
+          "cachedResultUrl": "https://airtable.com/appmR48MUERGwtZxr/tblyhKyGMaxyAq98e"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Session_ID": "={{ $('Edit Fields2').item.json.email }}",
+            "Resumen consolidado": "={{ JSON.stringify($('AI Agent1').item.json.output) }}",
+            "Cantidad_Mensajes": 0,
+            "Historial reciente": "={{ null }}"
+          },
+          "matchingColumns": [
+            "Session_ID"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "Session_ID",
+              "displayName": "Session_ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Nombre del usuario",
+              "displayName": "Nombre del usuario",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Estado del caso",
+              "displayName": "Estado del caso",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Resumen consolidado",
+              "displayName": "Resumen consolidado",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Fecha de actualización",
+              "displayName": "Fecha de actualización",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Datos clave",
+              "displayName": "Datos clave",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Cantidad_Mensajes",
+              "displayName": "Cantidad_Mensajes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Historial reciente",
+              "displayName": "Historial reciente",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4416,
+        160
+      ],
+      "id": "d8f71c7e-638e-4fba-8a50-5a0174663564",
+      "name": "Update record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "nsns2ZDNwHYcKB0R",
+          "name": "Memoria_Agente_Cabañas"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        288
+      ],
+      "id": "77d70c53-2e44-4735-9c72-c5dd86849606",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "kNi8Jxyx6shuhfVo",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Resumen consolidado anterior:\\n' + ($('Search records').first().json.fields?.['Resumen consolidado'] ?? $('Create or update a record').first().json.fields?.['Resumen consolidado'] ?? 'Todavía no existe un resumen previo.') + '\\n\\nHistorial reciente:\\n' + ($('Create or update a record').first().json.fields?.['Historial reciente'] ?? $('Search records').first().json.fields?.['Historial reciente'] ?? '') }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "ROL Y OBJETIVO:\nSos un asistente especializado en síntesis de memoria conversacional para el sistema de reservas del complejo de cabañas. Tu función es integrar el resumen consolidado anterior con el historial reciente para mantener una memoria de largo plazo limpia, coherente y optimizada.\n\nINSTRUCCIONES DE SÍNTESIS:\n1. Condensá la historia de la interacción analizando la intención principal del cliente y los datos duros de la reserva.\n2. Conservá las preferencias mencionadas (ej. cabaña con vista, mascotas), tarifas informadas y pasos pendientes.\n3. Eliminá saludos, redundancias y detalles conversacionales efímeros.\n4. No inventes información que el usuario no haya mencionado explícitamente.\n5. Generá OBLIGATORIAMENTE tu salida en formato JSON estructurado respetando las claves: asunto_principal, puntos_clave y accion_requerida.\n\nEJEMPLO DE SALIDA ESPERADA:\n{\n  \"asunto_principal\": \"Consulta de disponibilidad y reserva Casa 1\",\n  \"puntos_clave\": [\n    \"Fechas: 10 al 20 de diciembre\",\n    \"Huéspedes: 6 personas\",\n    \"Informada tarifa y seña del 30%\",\n    \"Cliente mostró conformidad\"\n  ],\n  \"accion_requerida\": \"Pendiente envío de comprobante de pago para concretar reserva\"\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        4048,
+        160
+      ],
+      "id": "7b92e707-0191-4bc9-88fe-02e5315f4904",
+      "name": "AI Agent1",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        3952,
+        384
+      ],
+      "id": "6c3ca189-9dc7-4e6f-b70d-8460701a0a9c",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "FNU9Tf6rZDcMdNjf",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Edit Fields2').item.json.email }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        4096,
+        432
+      ],
+      "id": "97e12b0d-0552-435c-b4b1-b182a29bfdfe",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n\"tipo_accion\": \"ATENCION_CLIENTE\",\n\"respuesta\": \"¡Hola, Oriana! La Casa 3 está disponible del 15 al 18 de diciembre para 2 personas. Para registrar la pre-reserva, ¿podrías indicarme tu teléfono de contacto?\",\n\"nombre_del_usuario\": \"Oriana Roll\",\n\"estado_del_caso\": \"Pendiente de seña\",\n\"datos_clave\": \"Cabaña: Casa 3 | Fechas: 15 al 18 de diciembre | Huéspedes: 2 pax | Teléfono: Pendiente\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2048,
+        384
+      ],
+      "id": "8c61a300-a086-42d7-b05a-2870173dfc38",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appmR48MUERGwtZxr",
+          "mode": "list",
+          "cachedResultName": "Memoria Agente Cabañas",
+          "cachedResultUrl": "https://airtable.com/appmR48MUERGwtZxr"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblyhKyGMaxyAq98e",
+          "mode": "list",
+          "cachedResultName": "Memoria_Agente_Cabañas",
+          "cachedResultUrl": "https://airtable.com/appmR48MUERGwtZxr/tblyhKyGMaxyAq98e"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Session_ID": "={{ $('Edit Fields2').item.json.email }}",
+            "Nombre del usuario": "={{ $('AI Agent').item.json.output.nombre_del_usuario }}",
+            "Fecha de actualización": "={{ $now.setZone('America/Argentina/Buenos_Aires').toISO() }}",
+            "Estado del caso": "={{ $('AI Agent').item.json.output.estado_del_caso }}",
+            "Datos clave": "={{ $('AI Agent').item.json.output.datos_clave }}",
+            "Cantidad_Mensajes": "={{ (Number($('Search records').first().json.fields?.Cantidad_Mensajes) || 0) + 2 }}",
+            "Historial reciente": "={{ \n  (($('Search records').item.json.fields?.['Historial reciente'] ?? '') \n  + '\\nUsuario: ' + $('Edit Fields2').item.json.mensaje \n  + '\\nAsistente: ' + $('Edit Fields3').item.json.output) \n}}",
+            "Resumen consolidado": "={{ $('Search records').first().json.fields?.['Resumen consolidado'] ?? '' }}"
+          },
+          "matchingColumns": [
+            "Session_ID"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Session_ID",
+              "displayName": "Session_ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Nombre del usuario",
+              "displayName": "Nombre del usuario",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estado del caso",
+              "displayName": "Estado del caso",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resumen consolidado",
+              "displayName": "Resumen consolidado",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Fecha de actualización",
+              "displayName": "Fecha de actualización",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Datos clave",
+              "displayName": "Datos clave",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Cantidad_Mensajes",
+              "displayName": "Cantidad_Mensajes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Historial reciente",
+              "displayName": "Historial reciente",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3504,
+        272
+      ],
+      "id": "1783eaf4-0751-4e05-8a6f-766046e2b461",
+      "name": "Create or update a record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "nsns2ZDNwHYcKB0R",
+          "name": "Memoria_Agente_Cabañas"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6795b713-07ad-4061-9be5-da940fc81e03",
+              "name": "output",
+              "value": "={{ $('Call \\'Worker_Atencion_Cliente\\'').item.json.output || $('Call \\'Worker_Administracion_Interna\\'').item.json.output || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2864,
+        192
+      ],
+      "id": "8c633c57-1711-4f0a-b47c-4a513ed201cf",
+      "name": "Edit Fields3"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "maxResults": 1,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -288,
+        224
+      ],
+      "id": "d299cd17-cd52-415d-a679-14e3559c0009",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "R3z2aaGrvZukzB02",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d66b35a4-327c-4f1c-be37-a6bc8eaeb370",
+              "leftValue": "={{ $json.From }}",
+              "rightValue": "no-reply",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "116d36a6-bba6-4488-9b67-2465acda0f5c",
+              "leftValue": "={{ $json.Subject }}",
+              "rightValue": "auto-reply",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "f1b2b946-f97c-4537-a451-1c763d3bf493",
+              "leftValue": "={{ $json.Subject }}",
+              "rightValue": "Undeliverable",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "644ddb10-5cbd-44b2-af34-112e474a8424",
+              "leftValue": "={{ $json.Subject }}",
+              "rightValue": "out of office",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "685721d1-b53e-4e25-84e9-1db71e20b1bf",
+              "leftValue": "={{ $json.Subject }}",
+              "rightValue": "automatic reply",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "5598ef93-ea71-4b31-8941-f5289769660a",
+              "leftValue": "={{ $json.Subject }}",
+              "rightValue": "fuera de oficina",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -112,
+        224
+      ],
+      "id": "b6c00b03-f459-412f-99f3-e5ca357dc1d6",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b90e3801-5a82-481a-94f1-17bcd953e453",
+              "name": "email",
+              "value": "={{ ($json.From || '').replace(/.*<([^>]+)>.*/, '$1').trim() || 'sin-email@dominio.com' }}",
+              "type": "string"
+            },
+            {
+              "id": "83589501-ecc4-46de-913b-544836671b36",
+              "name": "asunto",
+              "value": "={{ $('Gmail Trigger').item.json.Subject || 'Sin asunto' }}",
+              "type": "string"
+            },
+            {
+              "id": "3a55c095-0ac0-4db8-8031-ffab91d00adc",
+              "name": "mensaje",
+              "value": "={{ $('Gmail Trigger').item.json.snippet || 'Sin contenido' }}",
+              "type": "string"
+            },
+            {
+              "id": "6bae1cc3-214b-4adf-8d9f-b990ac50ddd2",
+              "name": "nombre",
+              "value": "={{ (($json.From || 'Cliente').split('<')[0].trim().split(' ')[0]) || 'Cliente' }}",
+              "type": "string"
+            },
+            {
+              "id": "c20e24d7-7e51-4b6d-badc-3d15cbf47868",
+              "name": "apellido",
+              "value": "={{ ($json.From || '').split('<')[0].trim().split(' ').slice(1).join(' ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        128,
+        240
+      ],
+      "id": "5e64b58c-86bf-4b08-8166-6063ae55f07d",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "search",
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email|string",
+                    "value": "={{ $json.email }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        368,
+        192
+      ],
+      "id": "079aab20-092f-4b33-b8ff-21095f2b1774",
+      "name": "Search contacts",
+      "alwaysOutputData": true,
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "5Vcys11zIYQ1pb7z",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "865271cf-e8cc-4623-ab71-1ce8cc9b8d81",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        512,
+        192
+      ],
+      "id": "ced69e64-5ea2-4ffc-ad7b-e9a9f1b84bae",
+      "name": "¿Existe en HubSpot?"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "email": "={{ $('Edit Fields2').item.json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $('Edit Fields2').item.json.nombre }}",
+          "lastName": "={{ $('Edit Fields2').item.json.apellido }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        768,
+        336
+      ],
+      "id": "f4e781ef-c7bc-4e5a-964c-476df3b4a264",
+      "name": "Create or update a contact",
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "5Vcys11zIYQ1pb7z",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "email": "={{ $('Edit Fields2').item.json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $('Edit Fields2').item.json.nombre }}",
+          "lastName": "={{ $('Edit Fields2').item.json.apellido }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        752,
+        144
+      ],
+      "id": "52ec434f-829d-4933-96e4-9a0d8dc84569",
+      "name": "Create or update a contact1",
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "5Vcys11zIYQ1pb7z",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Edit Fields2').item.json.asunto }}",
+        "message": "={{ $json.output }}",
+        "options": {
+          "sendTo": "={{ $('Edit Fields2').item.json.email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3104,
+        256
+      ],
+      "id": "e91edccf-11e8-4a05-b407-336c6538bfc4",
+      "name": "Crear borrador",
+      "webhookId": "3d5a5de1-dd5c-4a4b-b928-78fa007ee5db",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "R3z2aaGrvZukzB02",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"asunto_principal\": \"Consulta disponibilidad Cabaña del Bosque\",\n  \"puntos_clave\": [\n    \"Fechas: 15 al 18 de diciembre\",\n    \"Huéspedes: 4 personas\",\n    \"Consulta por cochera cubierta\"\n  ],\n  \"accion_requerida\": \"Enviar presupuesto y datos bancarios para seña del 30%\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        4208,
+        368
+      ],
+      "id": "8322915c-dc01-4809-be0e-03c41876b7c2",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CT744RH1R",
+          "mode": "list",
+          "cachedResultName": "todo-la-casa-del-sauce"
+        },
+        "text": "=🚨 *NUEVA ALERTA DE SOPORTE* • *De:* {{ $json.From }} • *Asunto:* {{ $json.Subject }} • *Acción realizada:* Se registró/verificó en HubSpot y se creó el borrador en Gmail para revisión humana.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        3296,
+        272
+      ],
+      "id": "ecc8961c-0ccd-4540-add6-7746f57f71d9",
+      "name": "Send a message1",
+      "webhookId": "3d489c2b-0fbb-48ae-bf2e-c48f4aaf7a3c",
+      "credentials": {
+        "slackApi": {
+          "id": "bSga5f4ouLVRyvyW",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Call 'Worker_Administracion_Interna'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Call 'Worker_Atencion_Cliente'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Worker_Administracion_Interna'": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Worker_Atencion_Cliente'": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "¿Existe usuario?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Existe usuario?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Más de 5 mensajes?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Update record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a record": {
+      "main": [
+        [
+          {
+            "node": "¿Más de 5 mensajes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Crear borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Search contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search contacts": {
+      "main": [
+        [
+          {
+            "node": "¿Existe en HubSpot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Existe en HubSpot?": {
+      "main": [
+        [
+          {
+            "node": "Create or update a contact1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create or update a contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a contact1": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a contact": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear borrador": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Create or update a record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "2b8bb019-bcdc-4e9a-9f05-e0d94781f2cf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "38da52f7a68a51f573f900552c2b8fd55b24ef9c7587593058395882c54ff94c"
+  },
+  "nodeGroups": [],
+  "id": "iGc2Scy1UMNJ02tU",
+  "tags": []
+}
